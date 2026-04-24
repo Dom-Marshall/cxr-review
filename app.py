@@ -4,7 +4,7 @@ import csv
 import random
 from datetime import datetime
 from pathlib import Path
-from flask import Flask, request, jsonify, send_from_directory, render_template
+from flask import Flask, request, jsonify, send_from_directory, render_template, send_file
 
 app = Flask(__name__)
 
@@ -144,6 +144,13 @@ def respond():
 @app.route("/images/<filename>")
 def serve_image(filename):
     return send_from_directory(IMAGE_DIR, filename)
+
+
+@app.route("/download")
+def download():
+    if not RESPONSES_CSV.exists():
+        return "No responses yet.", 404
+    return send_file(RESPONSES_CSV, as_attachment=True, download_name="cxr_responses.csv", mimetype="text/csv")
 
 
 @app.route("/api/stats")
