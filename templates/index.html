@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CXR Review</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0f0f0f;
+    color: #e0e0e0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .screen {
+    display: none;
+    width: 100%;
+    max-width: 900px;
+    padding: 2rem;
+  }
+  .screen.active { display: block; }
+
+  h1 { font-size: 1.6rem; font-weight: 600; margin-bottom: 0.4rem; }
+  p.subtitle { color: #888; margin-bottom: 2rem; font-size: 0.95rem; }
+
+  /* Login */
+  #login-screen { max-width: 480px; }
+  label { display: block; margin-bottom: 0.5rem; font-size: 0.9rem; color: #aaa; }
+  input[type="text"] {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    font-size: 1rem;
+    background: #1e1e1e;
+    border: 1px solid #333;
+    border-radius: 8px;
+    color: #e0e0e0;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type="text"]:focus { border-color: #555; }
+
+  .btn {
+    display: inline-block;
+    padding: 0.75rem 1.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    user-select: none;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .btn-primary { background: #3b82f6; color: #fff; margin-top: 1rem; width: 100%; }
+  .btn-primary:hover:not(:disabled) { background: #2563eb; }
+
+  .error-msg { color: #f87171; font-size: 0.85rem; margin-top: 0.5rem; min-height: 1.2rem; }
+
+  /* Review */
+  #review-screen { text-align: center; }
+
+  .progress-bar-wrap {
+    width: 100%;
+    background: #1e1e1e;
+    border-radius: 999px;
+    height: 6px;
+    margin-bottom: 1.5rem;
+  }
+  .progress-bar {
+    height: 100%;
+    background: #3b82f6;
+    border-radius: 999px;
+    transition: width 0.3s ease;
+  }
+  .progress-label {
+    font-size: 0.8rem;
+    color: #666;
+    margin-bottom: 0.5rem;
+    text-align: right;
+  }
+
+  .image-container {
+    position: relative;
+    width: 100%;
+    max-width: 700px;
+    margin: 0 auto 2rem;
+    aspect-ratio: 1;
+    background: #111;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #222;
+  }
+  .image-container img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .image-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #444;
+    font-size: 0.9rem;
+  }
+
+  .choice-row {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+  }
+  .btn-choice {
+    flex: 1;
+    max-width: 220px;
+    padding: 1rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.02em;
+  }
+  .btn-choice:active { transform: scale(0.96); }
+
+  #btn-real {
+    background: #052e16;
+    color: #4ade80;
+    border-color: #166534;
+  }
+  #btn-real:hover:not(:disabled) {
+    background: #14532d;
+    border-color: #22c55e;
+  }
+
+  #btn-synthetic {
+    background: #1e1b4b;
+    color: #a78bfa;
+    border-color: #4c1d95;
+  }
+  #btn-synthetic:hover:not(:disabled) {
+    background: #312e81;
+    border-color: #7c3aed;
+  }
+
+  .instruction {
+    font-size: 0.85rem;
+    color: #555;
+    margin-top: 0.5rem;
+  }
+
+  /* Done */
+  #done-screen { max-width: 480px; text-align: center; margin: 0 auto; }
+  #done-screen h1 { font-size: 2rem; margin-bottom: 0.75rem; }
+  #done-screen p { color: #888; line-height: 1.6; }
+  .btn-restart { margin-top: 2rem; background: #1e1e1e; color: #aaa; border: 1px solid #333; }
+  .btn-restart:hover { background: #2a2a2a; }
+</style>
+</head>
+<body>
+
+<!-- Login -->
+<div id="login-screen" class="screen active">
+  <h1>CXR Turing Test</h1>
+  <p class="subtitle">Classify each chest X-ray as real or AI-generated.</p>
+  <label for="username-input">Your name</label>
+  <input type="text" id="username-input" placeholder="e.g. Jane Smith" autocomplete="off" />
+  <div id="login-error" class="error-msg"></div>
+  <button class="btn btn-primary" id="btn-start">Start Review</button>
+</div>
+
+<!-- Review -->
+<div id="review-screen" class="screen">
+  <div class="progress-label">
+    <span id="progress-text">0 / 0</span>
+  </div>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+  </div>
+  <div class="image-container">
+    <div class="image-loading" id="img-loading">Loading…</div>
+    <img id="cxr-img" src="" alt="CXR" style="display:none" />
+  </div>
+  <div class="choice-row">
+    <button class="btn btn-choice" id="btn-real" disabled>Real</button>
+    <button class="btn btn-choice" id="btn-synthetic" disabled>Synthetic</button>
+  </div>
+  <p class="instruction">Press R for Real, S for Synthetic</p>
+</div>
+
+<!-- Done -->
+<div id="done-screen" class="screen">
+  <h1>All done!</h1>
+  <p id="done-message"></p>
+  <button class="btn btn-restart" id="btn-restart">Review as different user</button>
+</div>
+
+<script>
+(function () {
+  let username = "";
+  let currentImage = null;
+  let submitting = false;
+
+  const $ = id => document.getElementById(id);
+
+  function showScreen(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    $(id).classList.add("active");
+  }
+
+  // Login
+  $("btn-start").addEventListener("click", startReview);
+  $("username-input").addEventListener("keydown", e => { if (e.key === "Enter") startReview(); });
+
+  async function startReview() {
+    const name = $("username-input").value.trim();
+    if (!name) { $("login-error").textContent = "Please enter your name."; return; }
+    $("login-error").textContent = "";
+    $("btn-start").disabled = true;
+
+    try {
+      const res = await fetch("/api/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: name }),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      username = name;
+      if (data.done >= data.total) {
+        showDone(data.total);
+      } else {
+        showScreen("review-screen");
+        loadCurrent({ image_id: null, index: data.done, total: data.total });
+        fetchNext();
+      }
+    } catch (err) {
+      $("login-error").textContent = err.message;
+    } finally {
+      $("btn-start").disabled = false;
+    }
+  }
+
+  async function fetchNext() {
+    setButtons(false);
+    $("img-loading").style.display = "flex";
+    $("cxr-img").style.display = "none";
+
+    const res = await fetch("/api/next", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username }),
+    });
+    const data = await res.json();
+    if (data.done) { showDone(); return; }
+    loadCurrent(data);
+  }
+
+  function loadCurrent(data) {
+    currentImage = data.image_id;
+    updateProgress(data.index, data.total);
+    if (!data.image_id) return;
+    const img = $("cxr-img");
+    img.onload = () => {
+      $("img-loading").style.display = "none";
+      img.style.display = "block";
+      setButtons(true);
+    };
+    img.onerror = () => { $("img-loading").textContent = "Failed to load image."; };
+    img.src = `/images/${data.image_id}?t=${Date.now()}`;
+  }
+
+  function updateProgress(idx, total) {
+    const pct = total ? (idx / total) * 100 : 0;
+    $("progress-bar").style.width = pct + "%";
+    $("progress-text").textContent = `${idx} / ${total}`;
+  }
+
+  function setButtons(enabled) {
+    $("btn-real").disabled = !enabled;
+    $("btn-synthetic").disabled = !enabled;
+  }
+
+  async function submitResponse(response) {
+    if (submitting || !currentImage) return;
+    submitting = true;
+    setButtons(false);
+
+    try {
+      const res = await fetch("/api/respond", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, image_id: currentImage, response }),
+      });
+      const data = await res.json();
+      if (data.error) { alert(data.error); fetchNext(); return; }
+      if (data.done) { showDone(data.total); return; }
+      loadCurrent(data);
+    } finally {
+      submitting = false;
+    }
+  }
+
+  $("btn-real").addEventListener("click", () => submitResponse("real"));
+  $("btn-synthetic").addEventListener("click", () => submitResponse("synthetic"));
+
+  document.addEventListener("keydown", e => {
+    if (!document.getElementById("review-screen").classList.contains("active")) return;
+    if (e.key === "r" || e.key === "R") submitResponse("real");
+    if (e.key === "s" || e.key === "S") submitResponse("synthetic");
+  });
+
+  function showDone(total) {
+    showScreen("done-screen");
+    $("done-message").textContent =
+      `Thank you, ${username}! You reviewed all ${total || ""} images. Your responses have been saved.`;
+  }
+
+  $("btn-restart").addEventListener("click", () => {
+    username = "";
+    currentImage = null;
+    $("username-input").value = "";
+    showScreen("login-screen");
+  });
+})();
+</script>
+</body>
+</html>
